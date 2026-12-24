@@ -636,6 +636,10 @@
           "named": true
         },
         {
+          "type": "macro_call",
+          "named": true
+        },
+        {
           "type": "map_command",
           "named": true
         },
@@ -698,6 +702,10 @@
         {
           "type": "version_command",
           "named": true
+        },
+        {
+          "type": "version_node",
+          "named": true
         }
       ]
     }
@@ -731,6 +739,59 @@
         "types": [
           {
             "type": "expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "macro_arguments",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "macro_arguments",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "quoted_symbol",
+          "named": true
+        },
+        {
+          "type": "symbol",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_call",
+    "named": true,
+    "fields": {
+      "arguments": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "macro_arguments",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "symbol",
             "named": true
           }
         ]
@@ -810,6 +871,10 @@
         },
         {
           "type": "include_command",
+          "named": true
+        },
+        {
+          "type": "macro_call",
           "named": true
         }
       ]
@@ -920,6 +985,16 @@
           }
         ]
       },
+      "header": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "macro_call",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": false,
@@ -981,6 +1056,10 @@
         },
         {
           "type": "load_memory_address",
+          "named": true
+        },
+        {
+          "type": "macro_call",
           "named": true
         },
         {
@@ -1231,6 +1310,10 @@
         "required": true,
         "types": [
           {
+            "type": "call_expression",
+            "named": true
+          },
+          {
             "type": "filename",
             "named": true
           },
@@ -1322,6 +1405,10 @@
         },
         {
           "type": "include_command",
+          "named": true
+        },
+        {
+          "type": "macro_call",
           "named": true
         },
         {

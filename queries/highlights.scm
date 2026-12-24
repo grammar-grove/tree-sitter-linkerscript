@@ -92,6 +92,9 @@
 
 (data_command ["BYTE" "SHORT" "LONG" "QUAD" "SQUAD" "FILL"] @function.builtin)
 
+(macro_call
+  name: (symbol) @function.macro)
+
 ; Types
 
 (section_type [ "NOLOAD" "DSECT" "COPY" "INFO" "OVERLAY" "READONLY" "TYPE" ] @type.builtin)

@@ -16,6 +16,25 @@ This grammar is consumed by [tree-sitter-language-pack](https://github.com/xberg
 pins it by commit. Versions are GitHub tags and releases; it is not published to any package registry. To release, raise
 `metadata.version` in `tree-sitter.json`: CI tags it once the checks pass on `main`.
 
+## C preprocessor
+
+Many scripts (`*.lds.S`, Zephyr `*.ld`) are preprocessed before `ld` reads them. Directive lines are kept as
+`preproc_directive`, and an all-capitals macro that stands alone on a line, heads an output section or names its region
+is a `macro_call`.
+
+## Known limitations
+
+The grammar does not run the preprocessor, so these still give errors:
+
+- Both branches of `#if`/`#else` are read, so a branch that opens a brace or repeats a section header unbalances it.
+- A macro that expands to part of a construct: an opening brace (`BEGIN_HYP_SECTION(x)`), a section attribute
+  (`.text : HDR_ALIGN`), a program header type or flag, or a macro followed by `:phdr`.
+- A file that is only the tail of a statement another file started, such as a bare `> RAM` after `#include`.
+- A section name holding `:` (`.kernel:dtb`).
+- As in `ld`, spaces separate names from operators. `x+=1` is read as an assignment, although `ld` takes it for a file
+  name inside an output section.
+- MRI-compatible scripts (`ld -c`) are a different language.
+
 ## Develop
 
 Install [mise](https://mise.jdx.dev) and a C compiler, then:

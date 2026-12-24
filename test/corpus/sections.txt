@@ -256,3 +256,169 @@ PHDRS { text PT_LOAD FILEHDR PHDRS FLAGS(5); note 4 ; }
       (number))
     (symbol)
     (number)))
+
+===
+C macros as statements
+===
+
+SECTIONS
+{
+  RO_DATA(PAGE_SIZE)
+  .data : {
+    INIT_DATA
+    *(.data)
+    MPU_ALIGN(_size);
+  } > RAM
+  DISCARDS
+  . = .;
+}
+MEMORY
+{
+  LINKER_DT_REGIONS()
+  RAM : ORIGIN = 0, LENGTH = 4K
+}
+
+---
+
+(linkerscript
+  (sections_command
+    (macro_call
+      name: (symbol)
+      arguments: (macro_arguments
+        (symbol)))
+    (output_section
+      name: (symbol)
+      (macro_call
+        name: (symbol))
+      (input_section
+        (wildcard_pattern)
+        section: (symbol))
+      (macro_call
+        name: (symbol)
+        arguments: (macro_arguments
+          (symbol)))
+      (region
+        (symbol)))
+    (macro_call
+      name: (symbol))
+    (assignment))
+  (memory_command
+    (macro_call
+      name: (symbol)
+      arguments: (macro_arguments))
+    name: (symbol)
+    origin: (number)
+    length: (number)))
+
+===
+C macros as section headers and regions
+===
+
+SECTION_DATA_PROLOGUE(.ramfunc,(NOLOAD),SUBALIGN(8))
+{
+  *(.ramfunc)
+} GROUP_DATA_LINK_IN(RAM, ROM)
+SECTION_PROLOGUE(.ofs,,) ALIGN(4) { *(.ofs) }
+
+---
+
+(linkerscript
+  (output_section
+    header: (macro_call
+      name: (symbol)
+      arguments: (macro_arguments
+        (symbol)
+        (macro_arguments
+          (symbol))
+        (symbol)
+        (macro_arguments
+          (number))))
+    (input_section
+      (wildcard_pattern)
+      section: (symbol))
+    (macro_call
+      name: (symbol)
+      arguments: (macro_arguments
+        (symbol)
+        (symbol))))
+  (output_section
+    header: (macro_call
+      name: (symbol)
+      arguments: (macro_arguments
+        (symbol)))
+    (align
+      (number))
+    (input_section
+      (wildcard_pattern)
+      section: (symbol))))
+
+===
+Compound assignments without spaces
+===
+
+SECTIONS
+{
+  .a : { x+=1; y<<=2; .+=4; z|=_end-_start; }
+}
+
+---
+
+(linkerscript
+  (sections_command
+    (output_section
+      name: (symbol)
+      (assignment
+        (symbol)
+        (number))
+      (assignment
+        (symbol)
+        (number))
+      (assignment
+        (number))
+      (assignment
+        (symbol)
+        (binary_expression
+          left: (symbol)
+          right: (symbol))))))
+
+===
+Version script without VERSION
+===
+
+VERS_1 { global: a; extern; local: *; };
+VERS_2 { b; } VERS_1;
+{ c; };
+
+---
+
+(linkerscript
+  (version_node
+    name: (symbol)
+    (version_pattern)
+    (version_pattern)
+    (version_pattern))
+  (version_node
+    name: (symbol)
+    (version_pattern)
+    dependency: (symbol))
+  (version_node
+    (version_pattern)))
+
+===
+Region without a space after `>`
+===
+
+.data : { *(.data) } >SRAM2A AT>ROM
+
+---
+
+(linkerscript
+  (output_section
+    name: (symbol)
+    (input_section
+      (wildcard_pattern)
+      section: (symbol))
+    (region
+      (symbol))
+    (lma_region
+      (symbol))))

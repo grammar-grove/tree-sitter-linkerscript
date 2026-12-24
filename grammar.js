@@ -43,6 +43,8 @@ module.exports = grammar({
 
   word: ($) => $.symbol,
 
+  externals: ($) => [$._assign_name, $._assign_dot, $._macro_name, $._macro_region_name, $._error_sentinel],
+
   // `name(` starts an input section, or an output section whose address is in parentheses. ~keep
   conflicts: ($) => [[$._name, $._fragment_input_section]],
 
@@ -70,6 +72,9 @@ module.exports = grammar({
         $.nocrossrefs_command,
         $.feature_command,
         $.keyword_command,
+        $.version_node,
+        // Before a `{`, a macro with arguments heads an output section, not an anonymous version node. ~keep
+        prec(-1, $.macro_call),
         $._fragment,
       ),
 
@@ -124,7 +129,8 @@ module.exports = grammar({
 
     extern_command: ($) => seq("EXTERN", "(", repeat1(seq($._name, optional(","))), ")"),
 
-    region_alias_command: ($) => seq("REGION_ALIAS", "(", field("alias", $._word), ",", field("region", $._word), ")"),
+    region_alias_command: ($) =>
+      seq("REGION_ALIAS", "(", field("alias", $._word), ",", field("region", choice($._word, $.call_expression)), ")"),
 
     insert_command: ($) => seq("INSERT", choice("AFTER", "BEFORE"), field("section", $._name)),
 
@@ -151,6 +157,8 @@ module.exports = grammar({
     _version_entry: ($) =>
       choice(
         seq(choice("global", "local"), ":"),
+        // A symbol may be named like a keyword. ~keep
+        seq(alias(choice("global", "local", "extern"), $.version_pattern), ";"),
         seq(choice($.version_pattern, $.quoted_symbol), optional(";")),
         $.version_extern,
       ),
@@ -162,18 +170,38 @@ module.exports = grammar({
 
     sections_command: ($) => seq("SECTIONS", "{", repeat($._sections_entry), "}"),
 
-    _sections_entry: ($) => choice($._statement_anywhere, $.output_section, $.overlay_command),
+    _sections_entry: ($) => choice($._statement_anywhere, $.macro_call, $.output_section, $.overlay_command),
+
+    // A C macro that a preprocessed script uses as a statement, a section header or a region. ~keep
+    macro_call: ($) =>
+      prec.right(seq(field("name", alias($._macro_name, $.symbol)), optional(field("arguments", $.macro_arguments)))),
+
+    _macro_region: ($) =>
+      seq(field("name", alias($._macro_region_name, $.symbol)), field("arguments", $.macro_arguments)),
+
+    macro_arguments: ($) =>
+      seq(
+        "(",
+        repeat(choice($.macro_arguments, $.symbol, $.number, $.quoted_symbol, ",", /[-+*\/%&|^~!<>=?:\[\]]+/)),
+        ")",
+      ),
 
     output_section: ($) =>
       seq(
-        choice(field("name", $._name), "/DISCARD/"),
-        optional(field("address", $.expression)),
-        optional(choice($.section_type, seq("(", ")"))),
-        ":",
+        choice(
+          seq(
+            choice(field("name", $._name), "/DISCARD/"),
+            optional(field("address", $.expression)),
+            optional(choice($.section_type, seq("(", ")"))),
+            ":",
+          ),
+          field("header", $.macro_call),
+        ),
         repeat($._output_section_attribute),
         $._output_section_body,
         optional($.region),
         optional($.lma_region),
+        optional(alias($._macro_region, $.macro_call)),
         repeat($.phdr),
         optional($.fillexp),
         optional(","),
@@ -207,6 +235,7 @@ module.exports = grammar({
         $.data_command,
         $.string_command,
         $.constructors_command,
+        $.macro_call,
         ";",
       ),
 
@@ -304,7 +333,7 @@ module.exports = grammar({
 
     assignment: ($) =>
       seq(
-        choice($._name, "."),
+        choice($._name, alias($._assign_name, $.symbol), alias($._assign_dot, "."), "."),
         choice("=", "+=", "-=", "*=", "/=", "<<=", ">>=", "&=", "|=", "^="),
         $.expression,
         choice(";", ","),
@@ -325,7 +354,7 @@ module.exports = grammar({
         choice(";", ","),
       ),
 
-    memory_command: ($) => seq("MEMORY", "{", repeat(choice($._memory, $.include_command)), "}"),
+    memory_command: ($) => seq("MEMORY", "{", repeat(choice($._memory, $.include_command, $.macro_call)), "}"),
 
     _memory: ($) =>
       seq(
@@ -449,7 +478,7 @@ module.exports = grammar({
 
     quoted_symbol: (_) => seq('"', /[^"]*/, '"'),
 
-    filename: (_) => /[^(){};=,\s"/#][^(){};=,\s"]*|\/([^(){};=,\s"*][^(){};=,\s"]*)?/,
+    filename: (_) => /[^(){};=,\s"/#<>][^(){};=,\s"<>]*|\/([^(){};=,\s"*][^(){};=,\s"]*)?/,
 
     // Scripts that are run through the C preprocessor first (`*.ld.S`, `*.lds`). ~keep
     preproc_directive: (_) =>
