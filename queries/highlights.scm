@@ -47,7 +47,7 @@
 
 "INCLUDE" @keyword.import
 
-(preproc_directive) @preproc
+[(preproc_directive) (preproc_alternative)] @preproc
 
 (version_pattern) @string.special
 

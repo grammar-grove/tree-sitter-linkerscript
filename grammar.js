@@ -37,13 +37,27 @@ const PREC = {
 module.exports = grammar({
   name: "linkerscript",
 
-  extras: ($) => [$.comment, $.preproc_directive, /\s|\\\r?\n/],
+  extras: ($) => [$.comment, $.preproc_directive, $.preproc_alternative, /\s|\\\r?\n/],
 
   supertypes: ($) => [$.expression],
 
   word: ($) => $.symbol,
 
-  externals: ($) => [$._assign_name, $._assign_dot, $._macro_name, $._macro_region_name, $._error_sentinel],
+  externals: ($) => [
+    $._assign_name,
+    $._assign_dot,
+    $._macro_name,
+    $._macro_region_name,
+    $.preproc_alternative,
+    $._macro_attribute_name,
+    $._macro_begin_name,
+    $._macro_end_name,
+    $._macro_value_name,
+    $._macro_terminator,
+    $._memory_region_name,
+    $._colon_name,
+    $._error_sentinel,
+  ],
 
   // `name(` starts an input section, or an output section whose address is in parentheses. ~keep
   conflicts: ($) => [[$._name, $._fragment_input_section]],
@@ -87,7 +101,11 @@ module.exports = grammar({
         $.keep_command,
         $.data_command,
         alias($._fragment_input_section, $.input_section),
+        alias($._fragment_memory, $.memory_command),
       ),
+
+    // A region of `MEMORY` in an included file. The scanner looks for the `ORIGIN =` that follows. ~keep
+    _fragment_memory: ($) => seq(field("name", alias($._memory_region_name, $.symbol)), $._memory_definition),
 
     _fragment_input_section: ($) =>
       seq(
@@ -142,7 +160,11 @@ module.exports = grammar({
     keyword_command: (_) =>
       choice("FORCE_COMMON_ALLOCATION", "FORCE_GROUP_ALLOCATION", "INHIBIT_COMMON_ALLOCATION", "FLOAT", "NOFLOAT"),
 
-    version_command: ($) => seq("VERSION", "{", repeat($.version_node), "}"),
+    // Without inner braces this is a version script whose node is named `VERSION`. ~keep
+    version_command: ($) =>
+      seq("VERSION", "{", choice(repeat($.version_node), seq($._version_scope, repeat($._version_entry))), "}"),
+
+    _version_scope: (_) => seq(choice("global", "local"), ":"),
 
     version_node: ($) =>
       seq(
@@ -156,7 +178,7 @@ module.exports = grammar({
 
     _version_entry: ($) =>
       choice(
-        seq(choice("global", "local"), ":"),
+        $._version_scope,
         // A symbol may be named like a keyword. ~keep
         seq(alias(choice("global", "local", "extern"), $.version_pattern), ";"),
         seq(choice($.version_pattern, $.quoted_symbol), optional(";")),
@@ -170,7 +192,40 @@ module.exports = grammar({
 
     sections_command: ($) => seq("SECTIONS", "{", repeat($._sections_entry), "}"),
 
-    _sections_entry: ($) => choice($._statement_anywhere, $.macro_call, $.output_section, $.overlay_command),
+    _sections_entry: ($) =>
+      choice(
+        $._statement_anywhere,
+        $.macro_call,
+        $.macro_section,
+        $.output_section,
+        alias($._macro_output_section, $.output_section),
+        $.overlay_command,
+        $.section_tail,
+      ),
+
+    // A macro that expands to a whole output section, followed by where the section goes. ~keep
+    _macro_output_section: ($) =>
+      prec.right(1, seq(field("header", $.macro_call), choice($.region, $.phdr), repeat($.phdr), optional($.fillexp))),
+
+    // `BEGIN_x(...)` opens an output section and `END_x` closes it. ~keep
+    macro_section: ($) =>
+      seq(alias($._macro_begin, $.macro_call), repeat($._output_section_statement), alias($._macro_end, $.macro_call)),
+
+    _macro_begin: ($) =>
+      seq(field("name", alias($._macro_begin_name, $.symbol)), optional(field("arguments", $.macro_arguments))),
+
+    _macro_end: ($) =>
+      prec.right(
+        seq(field("name", alias($._macro_end_name, $.symbol)), optional(field("arguments", $.macro_arguments))),
+      ),
+
+    // The end of an output section that an included file opened. ~keep
+    section_tail: ($) => prec.right(seq($.region, optional($.lma_region), repeat($.phdr), optional($.fillexp))),
+
+    _attribute_macro: ($) =>
+      prec.right(
+        seq(field("name", alias($._macro_attribute_name, $.symbol)), optional(field("arguments", $.macro_arguments))),
+      ),
 
     // A C macro that a preprocessed script uses as a statement, a section header or a region. ~keep
     macro_call: ($) =>
@@ -187,24 +242,26 @@ module.exports = grammar({
       ),
 
     output_section: ($) =>
-      seq(
-        choice(
-          seq(
-            choice(field("name", $._name), "/DISCARD/"),
-            optional(field("address", $.expression)),
-            optional(choice($.section_type, seq("(", ")"))),
-            ":",
+      prec.right(
+        seq(
+          choice(
+            seq(
+              choice(field("name", choice($._name, alias($._colon_name, $.symbol))), "/DISCARD/"),
+              optional(field("address", $.expression)),
+              optional(choice($.section_type, seq("(", ")"))),
+              ":",
+            ),
+            field("header", $.macro_call),
           ),
-          field("header", $.macro_call),
+          repeat($._output_section_attribute),
+          $._output_section_body,
+          optional($.region),
+          optional($.lma_region),
+          optional(alias($._macro_region, $.macro_call)),
+          repeat($.phdr),
+          optional($.fillexp),
+          optional(","),
         ),
-        repeat($._output_section_attribute),
-        $._output_section_body,
-        optional($.region),
-        optional($.lma_region),
-        optional(alias($._macro_region, $.macro_call)),
-        repeat($.phdr),
-        optional($.fillexp),
-        optional(","),
       ),
 
     _output_section_attribute: ($) =>
@@ -216,6 +273,7 @@ module.exports = grammar({
         "ONLY_IF_RO",
         "ONLY_IF_RW",
         "SPECIAL",
+        alias($._attribute_macro, $.macro_call),
       ),
 
     align: ($) => seq("ALIGN", "(", $.expression, ")"),
@@ -313,19 +371,21 @@ module.exports = grammar({
     wildcard_pattern: (_) => "*",
 
     overlay_command: ($) =>
-      seq(
-        "OVERLAY",
-        optional(field("start", $.expression)),
-        ":",
-        repeat(choice("NOCROSSREFS", alias($._at, $.load_memory_address), $.subalign)),
-        "{",
-        repeat(choice(alias($._overlay_section, $.output_section), $.include_command)),
-        "}",
-        optional($.region),
-        optional($.lma_region),
-        repeat($.phdr),
-        optional($.fillexp),
-        optional(","),
+      prec.right(
+        seq(
+          "OVERLAY",
+          optional(field("start", $.expression)),
+          ":",
+          repeat(choice("NOCROSSREFS", alias($._at, $.load_memory_address), $.subalign)),
+          "{",
+          repeat(choice(alias($._overlay_section, $.output_section), $.include_command)),
+          "}",
+          optional($.region),
+          optional($.lma_region),
+          repeat($.phdr),
+          optional($.fillexp),
+          optional(","),
+        ),
       ),
 
     _overlay_section: ($) =>
@@ -336,7 +396,8 @@ module.exports = grammar({
         choice($._name, alias($._assign_name, $.symbol), alias($._assign_dot, "."), "."),
         choice("=", "+=", "-=", "*=", "/=", "<<=", ">>=", "&=", "|=", "^="),
         $.expression,
-        choice(";", ","),
+        // A macro that ends the line may supply the `;`. ~keep
+        choice(";", ",", $._macro_terminator),
       ),
 
     assert_command: ($) => seq("ASSERT", "(", commaSep1($.expression), ")"),
@@ -356,9 +417,10 @@ module.exports = grammar({
 
     memory_command: ($) => seq("MEMORY", "{", repeat(choice($._memory, $.include_command, $.macro_call)), "}"),
 
-    _memory: ($) =>
+    _memory: ($) => seq(field("name", $._name), $._memory_definition),
+
+    _memory_definition: ($) =>
       seq(
-        field("name", $._name),
         optional(choice(seq("(", optional($.attributes), ")"), $.attributes)),
         ":",
         choice("ORIGIN", "org", "o"),
@@ -379,7 +441,15 @@ module.exports = grammar({
       seq(
         field("name", $._name),
         field("type", choice($.symbol, $.number)),
-        repeat(choice("FILEHDR", "PHDRS", alias($._at, $.load_memory_address), $.phdr_flags)),
+        repeat(
+          choice(
+            "FILEHDR",
+            "PHDRS",
+            alias($._at, $.load_memory_address),
+            $.phdr_flags,
+            alias($._attribute_macro, $.macro_call),
+          ),
+        ),
         ";",
       ),
 
@@ -393,6 +463,7 @@ module.exports = grammar({
         $.parenthesized_expression,
         $.call_expression,
         $.symbol,
+        alias($._macro_value_name, $.symbol),
         $.quoted_symbol,
         $.number,
         ".",

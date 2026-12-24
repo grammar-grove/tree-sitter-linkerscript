@@ -1,0 +1,294 @@
+===
+A conditional branch that opens a brace of its own
+===
+SECTIONS {
+#ifdef A
+  .x : AT(a) {
+#else
+  .x : AT(b) {
+#endif
+    . = ALIGN(4);
+  }
+}
+---
+
+(linkerscript
+  (sections_command
+    (preproc_directive)
+    (output_section
+      (symbol)
+      (load_memory_address
+        (symbol))
+      (preproc_alternative)
+      (assignment
+        (call_expression
+          (symbol)
+          (argument_list
+            (number)))))))
+
+===
+Conditional branches that each close the same section
+===
+SECTIONS {
+  .v : {
+    *(.v)
+#if defined(A)
+  } > ITCM
+#elif defined(B)
+  } > DTCM
+#else
+  } > RAM
+#endif
+}
+---
+
+(linkerscript
+  (sections_command
+    (output_section
+      (symbol)
+      (input_section
+        (wildcard_pattern)
+        (symbol))
+      (preproc_directive)
+      (region
+        (symbol)))
+    (preproc_alternative)))
+
+===
+A balanced conditional is read on both sides
+===
+#ifdef A
+x = 1;
+#else
+x = 2;
+#endif
+---
+
+(linkerscript
+  (preproc_directive)
+  (assignment
+    (symbol)
+    (number))
+  (preproc_directive)
+  (assignment
+    (symbol)
+    (number))
+  (preproc_directive))
+
+===
+A hash later in a line is a comment, not a directive
+===
+x = 1; # else {
+# endif
+y = 2;
+---
+
+(linkerscript
+  (assignment
+    (symbol)
+    (number))
+  (preproc_directive)
+  (preproc_directive)
+  (assignment
+    (symbol)
+    (number)))
+
+===
+A macro that stands for a section attribute
+===
+SECTIONS {
+  .text : HDR_ALIGN
+  {
+    *(.text)
+  }
+}
+---
+
+(linkerscript
+  (sections_command
+    (output_section
+      (symbol)
+      (macro_call
+        (symbol))
+      (input_section
+        (wildcard_pattern)
+        (symbol)))))
+
+===
+Macros that open and close an output section
+===
+SECTIONS {
+  BEGIN_HYP_SECTION(.event_ids)
+    *(SORT(.hyp.event_ids.*))
+  END_HYP_SECTION
+}
+---
+
+(linkerscript
+  (sections_command
+    (macro_section
+      (macro_call
+        (symbol)
+        (macro_arguments
+          (symbol)))
+      (input_section
+        (wildcard_pattern)
+        (sort_pattern
+          (filename)))
+      (macro_call
+        (symbol)))))
+
+===
+Macros that stand for a section, followed by its program header or region
+===
+SECTIONS {
+  EXCEPTION_TABLE(16) :data
+  _sdata = .;
+  RW_DATA(16) :data :text
+  BSS(4) > RAM
+}
+---
+
+(linkerscript
+  (sections_command
+    (output_section
+      (macro_call
+        (symbol)
+        (macro_arguments
+          (number)))
+      (phdr
+        (symbol)))
+    (assignment
+      (symbol))
+    (output_section
+      (macro_call
+        (symbol)
+        (macro_arguments
+          (number)))
+      (phdr
+        (symbol))
+      (phdr
+        (symbol)))
+    (output_section
+      (macro_call
+        (symbol)
+        (macro_arguments
+          (number)))
+      (region
+        (symbol)))))
+
+===
+The tail of an output section that an included file opened
+===
+SECTIONS {
+#include <vectors.ld>
+  >vectors :vectors_phdr
+  .text : { *(.text) }
+}
+---
+
+(linkerscript
+  (sections_command
+    (preproc_directive)
+    (section_tail
+      (region
+        (symbol))
+      (phdr
+        (symbol)))
+    (output_section
+      (symbol)
+      (input_section
+        (wildcard_pattern)
+        (symbol)))))
+
+===
+Section names with a colon
+===
+SECTIONS {
+  .kernel:vmlinux.bin : { *(.kernel:vmlinux.bin) }
+  .kernel:dtb :
+  {
+    *(.kernel:dtb)
+  }
+}
+---
+
+(linkerscript
+  (sections_command
+    (output_section
+      (symbol)
+      (input_section
+        (wildcard_pattern)
+        (filename)))
+    (output_section
+      (symbol)
+      (input_section
+        (wildcard_pattern)
+        (filename)))))
+
+===
+Macros that stand for program header flags
+===
+PHDRS {
+  text PT_LOAD PF_RX FILEHDR PHDRS;
+  note PT_NOTE PF_R;
+}
+---
+
+(linkerscript
+  (phdrs_command
+    (symbol)
+    (symbol)
+    (macro_call
+      (symbol))
+    (symbol)
+    (symbol)
+    (macro_call
+      (symbol))))
+
+===
+A macro that supplies the semicolon
+===
+start = BASE + FAST_OFFSET
+length = SIZE;
+---
+
+(linkerscript
+  (assignment
+    (symbol)
+    (binary_expression
+      (symbol)
+      (symbol)))
+  (assignment
+    (symbol)
+    (symbol)))
+
+===
+A memory region in an included file
+===
+ram (rw) : ORIGIN = 0x100000, LENGTH = 512
+---
+
+(linkerscript
+  (memory_command
+    (symbol)
+    (attributes)
+    (number)
+    (number)))
+
+===
+Version script whose node is named VERSION
+===
+VERSION {
+  global:
+    bar; foo;
+  local:
+    *;
+};
+---
+
+(linkerscript
+  (version_command
+    (version_pattern)
+    (version_pattern)
+    (version_pattern)))

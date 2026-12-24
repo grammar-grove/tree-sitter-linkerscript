@@ -799,6 +799,57 @@
     }
   },
   {
+    "type": "macro_section",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "assert_command",
+          "named": true
+        },
+        {
+          "type": "assignment",
+          "named": true
+        },
+        {
+          "type": "constructors_command",
+          "named": true
+        },
+        {
+          "type": "data_command",
+          "named": true
+        },
+        {
+          "type": "include_command",
+          "named": true
+        },
+        {
+          "type": "input_section",
+          "named": true
+        },
+        {
+          "type": "keep_command",
+          "named": true
+        },
+        {
+          "type": "macro_call",
+          "named": true
+        },
+        {
+          "type": "provide_command",
+          "named": true
+        },
+        {
+          "type": "string_command",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "map_command",
     "named": true,
     "fields": {
@@ -1238,6 +1289,10 @@
           "named": true
         },
         {
+          "type": "macro_call",
+          "named": true
+        },
+        {
           "type": "phdr_flags",
           "named": true
         }
@@ -1369,6 +1424,33 @@
     }
   },
   {
+    "type": "section_tail",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "fillexp",
+          "named": true
+        },
+        {
+          "type": "lma_region",
+          "named": true
+        },
+        {
+          "type": "phdr",
+          "named": true
+        },
+        {
+          "type": "region",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "section_type",
     "named": true,
     "fields": {},
@@ -1412,6 +1494,10 @@
           "named": true
         },
         {
+          "type": "macro_section",
+          "named": true
+        },
+        {
           "type": "output_section",
           "named": true
         },
@@ -1421,6 +1507,10 @@
         },
         {
           "type": "provide_command",
+          "named": true
+        },
+        {
+          "type": "section_tail",
           "named": true
         }
       ]
@@ -1631,7 +1721,19 @@
       "required": false,
       "types": [
         {
+          "type": "quoted_symbol",
+          "named": true
+        },
+        {
+          "type": "version_extern",
+          "named": true
+        },
+        {
           "type": "version_node",
+          "named": true
+        },
+        {
+          "type": "version_pattern",
           "named": true
         }
       ]
@@ -2192,6 +2294,11 @@
   {
     "type": "org",
     "named": false
+  },
+  {
+    "type": "preproc_alternative",
+    "named": true,
+    "extra": true
   },
   {
     "type": "preproc_directive",
