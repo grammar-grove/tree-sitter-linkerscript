@@ -3518,17 +3518,21 @@
     "preproc_directive": {
       "type": "TOKEN",
       "content": {
-        "type": "SEQ",
-        "members": [
-          {
-            "type": "PATTERN",
-            "value": "#[ \\t]*(include|define|undef|if|ifdef|ifndef|else|elif|endif|error|warning|pragma)"
-          },
-          {
-            "type": "PATTERN",
-            "value": "(\\\\(.|\\r?\\n)|\\/[^*\\\\\\n]|[^\\\\\\n/])*"
-          }
-        ]
+        "type": "PREC",
+        "value": 1,
+        "content": {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "PATTERN",
+              "value": "#[ \\t]*(include|define|undef|if|ifdef|ifndef|else|elif|endif|error|warning|pragma)"
+            },
+            {
+              "type": "PATTERN",
+              "value": "(\\\\(.|\\r?\\n)|\\/[^*\\\\\\n]|[^\\\\\\n/])*"
+            }
+          ]
+        }
       }
     },
     "comment": {
@@ -3546,6 +3550,19 @@
               {
                 "type": "PATTERN",
                 "value": "(\\\\+(.|\\r?\\n)|[^\\\\\\n])*"
+              }
+            ]
+          },
+          {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "STRING",
+                "value": "#"
+              },
+              {
+                "type": "PATTERN",
+                "value": "[^\\n]*"
               }
             ]
           },

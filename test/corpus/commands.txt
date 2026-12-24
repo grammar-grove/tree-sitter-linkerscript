@@ -137,3 +137,21 @@ x = RAM_SIZE; /* a */
     (symbol))
   (comment)
   (preproc_directive))
+
+===
+Hash comments
+===
+
+# a comment
+x = 1; # trailing
+#define Y 2
+
+---
+
+(linkerscript
+  (comment)
+  (assignment
+    (symbol)
+    (number))
+  (comment)
+  (preproc_directive))

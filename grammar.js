@@ -454,9 +454,12 @@ module.exports = grammar({
     // Scripts that are run through the C preprocessor first (`*.ld.S`, `*.lds`). ~keep
     preproc_directive: (_) =>
       token(
-        seq(
-          /#[ \t]*(include|define|undef|if|ifdef|ifndef|else|elif|endif|error|warning|pragma)/,
-          /(\\(.|\r?\n)|\/[^*\\\n]|[^\\\n/])*/,
+        prec(
+          1,
+          seq(
+            /#[ \t]*(include|define|undef|if|ifdef|ifndef|else|elif|endif|error|warning|pragma)/,
+            /(\\(.|\r?\n)|\/[^*\\\n]|[^\\\n/])*/,
+          ),
         ),
       ),
 
@@ -464,6 +467,8 @@ module.exports = grammar({
       token(
         choice(
           seq("//", /(\\+(.|\r?\n)|[^\\\n])*/),
+          // ld treats the rest of a line that starts with "#" as a comment. ~keep
+          seq("#", /[^\n]*/),
           // A block comment ends at the first "*/". ~keep
           seq("/*", /([^*]|\*+[^*/])*\*+\//),
         ),
