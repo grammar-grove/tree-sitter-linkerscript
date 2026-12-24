@@ -1,30 +1,14 @@
 {
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/grammar.schema.json",
   "name": "linkerscript",
   "word": "symbol",
   "rules": {
     "linkerscript": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "SYMBOL",
-              "name": "entry_command"
-            },
-            {
-              "type": "BLANK"
-            }
-          ]
-        },
-        {
-          "type": "REPEAT",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_command"
-          }
-        }
-      ]
+      "type": "REPEAT",
+      "content": {
+        "type": "SYMBOL",
+        "name": "_command"
+      }
     },
     "entry_command": {
       "type": "SEQ",
@@ -54,6 +38,10 @@
     "_command": {
       "type": "CHOICE",
       "members": [
+        {
+          "type": "SYMBOL",
+          "name": "entry_command"
+        },
         {
           "type": "SYMBOL",
           "name": "assignment"
@@ -99,6 +87,10 @@
     "_output_section_command": {
       "type": "CHOICE",
       "members": [
+        {
+          "type": "SYMBOL",
+          "name": "entry_command"
+        },
         {
           "type": "SYMBOL",
           "name": "output_section"
@@ -1907,11 +1899,7 @@
               },
               {
                 "type": "PATTERN",
-                "value": "[^*]*\\*+([^/*][^*]*\\*+)*"
-              },
-              {
-                "type": "STRING",
-                "value": "/"
+                "value": "([^*]|\\*+[^*/])*\\*+\\/"
               }
             ]
           }
@@ -1935,6 +1923,6 @@
   "inline": [],
   "supertypes": [
     "expression"
-  ]
+  ],
+  "reserved": {}
 }
-

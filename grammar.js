@@ -35,280 +35,205 @@ const PREC = {
 };
 
 module.exports = grammar({
-  name: 'linkerscript',
+  name: "linkerscript",
 
-  extras: $ => [
-    $.comment,
-    /\s/,
-  ],
+  extras: ($) => [$.comment, /\s/],
 
-  supertypes: $ => [
-    $.expression,
-  ],
+  supertypes: ($) => [$.expression],
 
-  word: $ => $.symbol,
+  word: ($) => $.symbol,
 
   rules: {
-    linkerscript: $ => seq(
-      optional($.entry_command),
-      repeat($._command),
-    ),
+    linkerscript: ($) => repeat($._command),
 
-    entry_command: $ => seq(
-      'ENTRY',
-      '(',
-      field('name', $.symbol),
-      ')',
-    ),
+    entry_command: ($) => seq("ENTRY", "(", field("name", $.symbol), ")"),
 
-    _command: $ => choice(
-      $.assignment,
-      $.sections_command,
-      $.memory_command,
-      $.phdrs_command,
-    ),
+    _command: ($) => choice($.entry_command, $.assignment, $.sections_command, $.memory_command, $.phdrs_command),
 
-    sections_command: $ => seq(
-      'SECTIONS',
-      '{',
-      repeat($._output_section_command),
-      '}',
-    ),
+    sections_command: ($) => seq("SECTIONS", "{", repeat($._output_section_command), "}"),
 
-    _output_section_command: $ => choice(
-      $.output_section,
-      $.overlay_command,
-      $.assignment,
-      $.assert_command,
-    ),
+    _output_section_command: ($) =>
+      choice($.entry_command, $.output_section, $.overlay_command, $.assignment, $.assert_command),
 
-    output_section: $ => seq(
-      choice(field('name', $.symbol), '/DISCARD/'),
-      optional(field('address', $.expression)),
-      optional($.section_type),
-      optional(':'), // without this is discarded
-      optional(alias($._at, $.load_memory_address)),
-      '{',
-      repeat1(seq(
-        choice($.input_section, $.assignment, $.keep_command, $.provide_command),
-        optional(';'),
-      )),
-      '}',
-      optional($.region),
-      optional($.lma_region),
-      optional($.phdr),
-      optional($.fillexp),
-    ),
-
-    _at: $ => seq('AT', '(', field('address', $.expression), ')'),
-
-    region: $ => seq('>', $.symbol),
-
-    lma_region: $ => seq('AT', '>', $.symbol),
-
-    phdr: $ => seq(':', $.symbol),
-
-    fillexp: $ => seq('=', $.expression),
-
-    section_type: _ => seq(
-      '(',
-      choice('NOLOAD', 'DSECT', 'COPY', 'INFO', 'OVERLAY'),
-      ')',
-    ),
-
-    input_section: $ => prec(1, seq(
-      choice($.wildcard_pattern, $.filename, $.symbol),
-      optional(seq(
-        '(',
-        repeat1(field('section', choice($.filename, $.expression, $.wildcard_pattern))),
-        ')',
-      )),
-    )),
-
-    wildcard_pattern: $ => seq(
-      optional(seq('[', $.symbol, ']')),
-      '*',
-    ),
-
-    overlay_command: $ => seq(
-      'OVERLAY',
-      optional(field('start', $.expression)),
-      ':',
-      optional('NOCROSSREFS'),
-      optional($._at),
-      '{',
-      repeat($._output_section_command),
-      '}',
-      optional($.region),
-      optional($.phdr),
-      optional($.fillexp),
-    ),
-
-    assignment: $ => seq(
-      choice($.symbol, '.'),
-      choice(
-        '=',
-        '+=',
-        '-=',
-        '*=',
-        '/=',
-        '<<=',
-        '>>=',
-        '&=',
-        '|=',
+    output_section: ($) =>
+      seq(
+        choice(field("name", $.symbol), "/DISCARD/"),
+        optional(field("address", $.expression)),
+        optional($.section_type),
+        optional(":"), // without this is discarded
+        optional(alias($._at, $.load_memory_address)),
+        "{",
+        repeat1(seq(choice($.input_section, $.assignment, $.keep_command, $.provide_command), optional(";"))),
+        "}",
+        optional($.region),
+        optional($.lma_region),
+        optional($.phdr),
+        optional($.fillexp),
       ),
-      $.expression,
-      ';',
-    ),
 
-    assert_command: $ => seq(
-      'ASSERT',
-      '(',
-      commaSep1($.expression),
-      ')',
-    ),
+    _at: ($) => seq("AT", "(", field("address", $.expression), ")"),
 
-    keep_command: $ => seq(
-      'KEEP',
-      '(',
-      optional($.input_section),
-      ')',
-    ),
+    region: ($) => seq(">", $.symbol),
 
-    provide_command: $ => seq(
-      choice('PROVIDE', 'PROVIDE_HIDDEN'),
-      '(',
-      $.symbol,
-      '=',
-      $.expression,
-      ')',
-      ';',
-    ),
+    lma_region: ($) => seq("AT", ">", $.symbol),
 
-    memory_command: $ => seq(
-      'MEMORY',
-      '{',
-      repeat($._memory),
-      '}',
-    ),
+    phdr: ($) => seq(":", $.symbol),
 
-    _memory: $ => seq(
-      field('name', $.symbol),
-      optional(choice(
-        seq('(', $.attributes, ')'),
-        $.attributes,
-      )),
-      ':',
-      choice('ORIGIN', 'org', 'o'), '=', field('origin', $.expression),
-      ',',
-      choice('LENGTH', 'len', 'l'), '=', field('length', $.expression),
-    ),
+    fillexp: ($) => seq("=", $.expression),
 
-    attributes: _ => repeat1(/[rwxail!]/i),
+    section_type: (_) => seq("(", choice("NOLOAD", "DSECT", "COPY", "INFO", "OVERLAY"), ")"),
 
-    phdrs_command: $ => seq(
-      'PHDRS',
-      '{',
-      repeat($._phdr),
-      '}',
-    ),
+    input_section: ($) =>
+      prec(
+        1,
+        seq(
+          choice($.wildcard_pattern, $.filename, $.symbol),
+          optional(seq("(", repeat1(field("section", choice($.filename, $.expression, $.wildcard_pattern))), ")")),
+        ),
+      ),
 
-    _phdr: $ => seq(
-      field('name', $.symbol),
-      field('type', $.symbol),
-      optional('FILEHDR'),
-      optional('PHDRS'),
-      optional($._at),
-      ';',
-    ),
+    wildcard_pattern: ($) => seq(optional(seq("[", $.symbol, "]")), "*"),
 
-    expression: $ => choice(
-      $.conditional_expression,
-      $.unary_expression,
-      $.binary_expression,
-      $.parenthesized_expression,
-      $.call_expression,
-      $.symbol,
-      $.quoted_symbol,
-      $.number,
-      '.',
-    ),
+    overlay_command: ($) =>
+      seq(
+        "OVERLAY",
+        optional(field("start", $.expression)),
+        ":",
+        optional("NOCROSSREFS"),
+        optional($._at),
+        "{",
+        repeat($._output_section_command),
+        "}",
+        optional($.region),
+        optional($.phdr),
+        optional($.fillexp),
+      ),
 
-    conditional_expression: $ => prec.right(PREC.CONDITIONAL, seq(
-      field('condition', $.expression),
-      '?',
-      optional(field('consequence', $.expression)),
-      ':',
-      field('alternative', $.expression),
-    )),
+    assignment: ($) =>
+      seq(choice($.symbol, "."), choice("=", "+=", "-=", "*=", "/=", "<<=", ">>=", "&=", "|="), $.expression, ";"),
 
-    unary_expression: $ => prec.left(PREC.UNARY, seq(
-      field('operator', choice('!', '~', '-')),
-      field('argument', $.expression),
-    )),
+    assert_command: ($) => seq("ASSERT", "(", commaSep1($.expression), ")"),
 
-    binary_expression: $ => {
+    keep_command: ($) => seq("KEEP", "(", optional($.input_section), ")"),
+
+    provide_command: ($) => seq(choice("PROVIDE", "PROVIDE_HIDDEN"), "(", $.symbol, "=", $.expression, ")", ";"),
+
+    memory_command: ($) => seq("MEMORY", "{", repeat($._memory), "}"),
+
+    _memory: ($) =>
+      seq(
+        field("name", $.symbol),
+        optional(choice(seq("(", $.attributes, ")"), $.attributes)),
+        ":",
+        choice("ORIGIN", "org", "o"),
+        "=",
+        field("origin", $.expression),
+        ",",
+        choice("LENGTH", "len", "l"),
+        "=",
+        field("length", $.expression),
+      ),
+
+    attributes: (_) => repeat1(/[rwxail!]/i),
+
+    phdrs_command: ($) => seq("PHDRS", "{", repeat($._phdr), "}"),
+
+    _phdr: ($) =>
+      seq(
+        field("name", $.symbol),
+        field("type", $.symbol),
+        optional("FILEHDR"),
+        optional("PHDRS"),
+        optional($._at),
+        ";",
+      ),
+
+    expression: ($) =>
+      choice(
+        $.conditional_expression,
+        $.unary_expression,
+        $.binary_expression,
+        $.parenthesized_expression,
+        $.call_expression,
+        $.symbol,
+        $.quoted_symbol,
+        $.number,
+        ".",
+      ),
+
+    conditional_expression: ($) =>
+      prec.right(
+        PREC.CONDITIONAL,
+        seq(
+          field("condition", $.expression),
+          "?",
+          optional(field("consequence", $.expression)),
+          ":",
+          field("alternative", $.expression),
+        ),
+      ),
+
+    unary_expression: ($) =>
+      prec.left(PREC.UNARY, seq(field("operator", choice("!", "~", "-")), field("argument", $.expression))),
+
+    binary_expression: ($) => {
       const table = [
-        ['+', PREC.ADD],
-        ['-', PREC.ADD],
-        ['*', PREC.MULTIPLY],
-        ['/', PREC.MULTIPLY],
-        ['%', PREC.MULTIPLY],
-        ['||', PREC.LOGICAL_OR],
-        ['&&', PREC.LOGICAL_AND],
-        ['|', PREC.INCLUSIVE_OR],
-        ['&', PREC.BITWISE_AND],
-        ['==', PREC.EQUAL],
-        ['!=', PREC.EQUAL],
-        ['>', PREC.RELATIONAL],
-        ['>=', PREC.RELATIONAL],
-        ['<=', PREC.RELATIONAL],
-        ['<', PREC.RELATIONAL],
-        ['<<', PREC.SHIFT],
-        ['>>', PREC.SHIFT],
+        ["+", PREC.ADD],
+        ["-", PREC.ADD],
+        ["*", PREC.MULTIPLY],
+        ["/", PREC.MULTIPLY],
+        ["%", PREC.MULTIPLY],
+        ["||", PREC.LOGICAL_OR],
+        ["&&", PREC.LOGICAL_AND],
+        ["|", PREC.INCLUSIVE_OR],
+        ["&", PREC.BITWISE_AND],
+        ["==", PREC.EQUAL],
+        ["!=", PREC.EQUAL],
+        [">", PREC.RELATIONAL],
+        [">=", PREC.RELATIONAL],
+        ["<=", PREC.RELATIONAL],
+        ["<", PREC.RELATIONAL],
+        ["<<", PREC.SHIFT],
+        [">>", PREC.SHIFT],
       ];
 
-      return choice(...table.map(([operator, precedence]) => {
-        return prec.left(precedence, seq(
-          field('left', $.expression),
-          // @ts-ignore
-          field('operator', operator),
-          field('right', $.expression),
-        ));
-      }));
+      return choice(
+        ...table.map(([operator, precedence]) => {
+          return prec.left(
+            precedence,
+            seq(
+              field("left", $.expression),
+              // @ts-ignore
+              field("operator", operator),
+              field("right", $.expression),
+            ),
+          );
+        }),
+      );
     },
 
-    parenthesized_expression: $ => seq('(', $.expression, ')'),
+    parenthesized_expression: ($) => seq("(", $.expression, ")"),
 
-    call_expression: $ => prec(PREC.CALL, seq(
-      field('function', $.expression),
-      field('arguments', $.argument_list),
-    )),
+    call_expression: ($) => prec(PREC.CALL, seq(field("function", $.expression), field("arguments", $.argument_list))),
 
-    argument_list: $ => seq('(', commaSep(choice($.expression, $.input_section)), ')'),
+    argument_list: ($) => seq("(", commaSep(choice($.expression, $.input_section)), ")"),
 
-    number: _ => token(choice(
-      /0[xX][a-fA-F0-9]+/,
-      /0[bB][01]+/,
-      /0[0-7]+/,
-      /0|[1-9][0-9]*(h|H|o|O|b|B|d|D|K|M)?/,
-    )),
+    number: (_) => token(choice(/0[xX][a-fA-F0-9]+/, /0[bB][01]+/, /0[0-7]+/, /0|[1-9][0-9]*(h|H|o|O|b|B|d|D|K|M)?/)),
 
-    symbol: _ => /[a-zA-Z_.][a-zA-Z0-9_.-]*/,
+    symbol: (_) => /[a-zA-Z_.][a-zA-Z0-9_.-]*/,
 
-    quoted_symbol: _ => seq('"', /[^"]*/, '"'),
+    quoted_symbol: (_) => seq('"', /[^"]*/, '"'),
 
-    filename: _ => /[^(){};=,\s]+/,
+    filename: (_) => /[^(){};=,\s]+/,
 
-    comment: _ => token(choice(
-      seq('//', /(\\+(.|\r?\n)|[^\\\n])*/),
-      seq(
-        '/*',
-        /[^*]*\*+([^/*][^*]*\*+)*/,
-        '/',
+    comment: (_) =>
+      token(
+        choice(
+          seq("//", /(\\+(.|\r?\n)|[^\\\n])*/),
+          // A block comment ends at the first "*/". ~keep
+          seq("/*", /([^*]|\*+[^*/])*\*+\//),
+        ),
       ),
-    )),
-
   },
 });
 
@@ -333,5 +258,5 @@ function commaSep(rule) {
  *
  */
 function commaSep1(rule) {
-  return seq(rule, repeat(seq(',', rule)));
+  return seq(rule, repeat(seq(",", rule)));
 }

@@ -1,0 +1,69 @@
+===
+ENTRY first
+===
+
+ENTRY(reset_handler)
+
+---
+
+(linkerscript
+  (entry_command
+    name: (symbol)))
+
+===
+ENTRY after other commands
+===
+
+_start = 0;
+ENTRY(_start)
+MEMORY { RAM : ORIGIN = 0, LENGTH = 4K }
+ENTRY(main)
+
+---
+
+(linkerscript
+  (assignment
+    (symbol)
+    (number))
+  (entry_command
+    name: (symbol))
+  (memory_command
+    name: (symbol)
+    origin: (number)
+    length: (number))
+  (entry_command
+    name: (symbol)))
+
+===
+ENTRY inside SECTIONS
+===
+
+SECTIONS
+{
+  ENTRY(main)
+}
+
+---
+
+(linkerscript
+  (sections_command
+    (entry_command
+      name: (symbol))))
+
+===
+Block comments
+===
+
+/* a ** b */ /**/ /* c **/
+x = 1; /* / */
+
+---
+
+(linkerscript
+  (comment)
+  (comment)
+  (comment)
+  (assignment
+    (symbol)
+    (number))
+  (comment))

@@ -348,6 +348,7 @@
   {
     "type": "linkerscript",
     "named": true,
+    "root": true,
     "fields": {},
     "children": {
       "multiple": true,
@@ -563,6 +564,10 @@
           "named": true
         },
         {
+          "type": "entry_command",
+          "named": true
+        },
+        {
           "type": "fillexp",
           "named": true
         },
@@ -705,6 +710,10 @@
         },
         {
           "type": "assignment",
+          "named": true
+        },
+        {
+          "type": "entry_command",
           "named": true
         },
         {
@@ -981,7 +990,8 @@
   },
   {
     "type": "comment",
-    "named": true
+    "named": true,
+    "extra": true
   },
   {
     "type": "filename",
