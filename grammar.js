@@ -37,116 +37,324 @@ const PREC = {
 module.exports = grammar({
   name: "linkerscript",
 
-  extras: ($) => [$.comment, /\s/],
+  extras: ($) => [$.comment, $.preproc_directive, /\s|\\\r?\n/],
 
   supertypes: ($) => [$.expression],
 
   word: ($) => $.symbol,
 
+  // `name(` starts an input section, or an output section whose address is in parentheses. ~keep
+  conflicts: ($) => [[$._name, $._fragment_input_section]],
+
   rules: {
     linkerscript: ($) => repeat($._command),
 
-    entry_command: ($) => seq("ENTRY", "(", field("name", $.symbol), ")"),
+    _command: ($) =>
+      choice(
+        $._statement_anywhere,
+        $.sections_command,
+        $.memory_command,
+        $.phdrs_command,
+        $.version_command,
+        $.output_format_command,
+        $.output_arch_command,
+        $.output_command,
+        $.input_command,
+        $.search_dir_command,
+        $.startup_command,
+        $.target_command,
+        $.map_command,
+        $.extern_command,
+        $.region_alias_command,
+        $.insert_command,
+        $.nocrossrefs_command,
+        $.feature_command,
+        $.keyword_command,
+        $._fragment,
+      ),
 
-    _command: ($) => choice($.entry_command, $.assignment, $.sections_command, $.memory_command, $.phdrs_command),
+    // A file that another script pulls in with `INCLUDE` holds the statements of `SECTIONS` or of an output section
+    // alone. A bare file name is not accepted there, so that a stray word stays an error. ~keep
+    _fragment: ($) =>
+      choice(
+        $.output_section,
+        $.overlay_command,
+        $.keep_command,
+        $.data_command,
+        alias($._fragment_input_section, $.input_section),
+      ),
 
-    sections_command: ($) => seq("SECTIONS", "{", repeat($._output_section_command), "}"),
+    _fragment_input_section: ($) =>
+      seq(
+        optional($.section_flags),
+        optional($.exclude_file),
+        choice($.wildcard_pattern, $.filename, $.symbol, $.sort_pattern),
+        "(",
+        repeat1(seq($._section_pattern, optional(","))),
+        ")",
+      ),
 
-    _output_section_command: ($) =>
-      choice($.entry_command, $.output_section, $.overlay_command, $.assignment, $.assert_command),
+    // The commands GNU ld accepts both at the top level and inside `SECTIONS`. ~keep
+    _statement_anywhere: ($) =>
+      choice($.entry_command, $.assignment, $.provide_command, $.assert_command, $.include_command, ";"),
+
+    entry_command: ($) => seq("ENTRY", "(", field("name", $._name), ")"),
+
+    include_command: ($) => seq("INCLUDE", field("path", choice($.filename, $.quoted_symbol))),
+
+    output_format_command: ($) => seq("OUTPUT_FORMAT", "(", commaSep1(field("format", $._word)), ")"),
+
+    output_arch_command: ($) => seq("OUTPUT_ARCH", "(", field("architecture", $._word), ")"),
+
+    output_command: ($) => seq("OUTPUT", "(", field("path", $._word), ")"),
+
+    search_dir_command: ($) => seq("SEARCH_DIR", "(", field("path", $._word), ")"),
+
+    startup_command: ($) => seq("STARTUP", "(", field("path", $._word), ")"),
+
+    target_command: ($) => seq("TARGET", "(", field("format", $._word), ")"),
+
+    map_command: ($) => seq("MAP", "(", field("path", $._word), ")"),
+
+    input_command: ($) => seq(choice("INPUT", "GROUP"), $.file_list),
+
+    file_list: ($) => seq("(", repeat1(seq(choice($._word, $.as_needed), optional(","))), ")"),
+
+    as_needed: ($) => seq("AS_NEEDED", $.file_list),
+
+    extern_command: ($) => seq("EXTERN", "(", repeat1(seq($._name, optional(","))), ")"),
+
+    region_alias_command: ($) => seq("REGION_ALIAS", "(", field("alias", $._word), ",", field("region", $._word), ")"),
+
+    insert_command: ($) => seq("INSERT", choice("AFTER", "BEFORE"), field("section", $._name)),
+
+    nocrossrefs_command: ($) =>
+      seq(choice("NOCROSSREFS", "NOCROSSREFS_TO"), "(", repeat1(seq($._name, optional(","))), ")"),
+
+    feature_command: ($) => seq("LD_FEATURE", "(", $.quoted_symbol, ")"),
+
+    keyword_command: (_) =>
+      choice("FORCE_COMMON_ALLOCATION", "FORCE_GROUP_ALLOCATION", "INHIBIT_COMMON_ALLOCATION", "FLOAT", "NOFLOAT"),
+
+    version_command: ($) => seq("VERSION", "{", repeat($.version_node), "}"),
+
+    version_node: ($) =>
+      seq(
+        optional(field("name", $._name)),
+        "{",
+        repeat($._version_entry),
+        "}",
+        repeat(field("dependency", $._name)),
+        ";",
+      ),
+
+    _version_entry: ($) =>
+      choice(
+        seq(choice("global", "local"), ":"),
+        seq(choice($.version_pattern, $.quoted_symbol), optional(";")),
+        $.version_extern,
+      ),
+
+    version_extern: ($) =>
+      seq("extern", field("language", $.quoted_symbol), "{", repeat($._version_entry), "}", optional(";")),
+
+    version_pattern: (_) => /([^{};:\s"/#]|::)+/,
+
+    sections_command: ($) => seq("SECTIONS", "{", repeat($._sections_entry), "}"),
+
+    _sections_entry: ($) => choice($._statement_anywhere, $.output_section, $.overlay_command),
 
     output_section: ($) =>
       seq(
-        choice(field("name", $.symbol), "/DISCARD/"),
+        choice(field("name", $._name), "/DISCARD/"),
         optional(field("address", $.expression)),
-        optional($.section_type),
-        optional(":"), // without this is discarded
-        optional(alias($._at, $.load_memory_address)),
-        "{",
-        repeat1(seq(choice($.input_section, $.assignment, $.keep_command, $.provide_command), optional(";"))),
-        "}",
+        optional(choice($.section_type, seq("(", ")"))),
+        ":",
+        repeat($._output_section_attribute),
+        $._output_section_body,
         optional($.region),
         optional($.lma_region),
-        optional($.phdr),
+        repeat($.phdr),
         optional($.fillexp),
+        optional(","),
+      ),
+
+    _output_section_attribute: ($) =>
+      choice(
+        alias($._at, $.load_memory_address),
+        $.align,
+        $.subalign,
+        "ALIGN_WITH_INPUT",
+        "ONLY_IF_RO",
+        "ONLY_IF_RW",
+        "SPECIAL",
+      ),
+
+    align: ($) => seq("ALIGN", "(", $.expression, ")"),
+
+    subalign: ($) => seq("SUBALIGN", "(", $.expression, ")"),
+
+    _output_section_body: ($) => seq("{", repeat($._output_section_statement), "}"),
+
+    _output_section_statement: ($) =>
+      choice(
+        $.input_section,
+        $.keep_command,
+        $.assignment,
+        $.provide_command,
+        $.assert_command,
+        $.include_command,
+        $.data_command,
+        $.string_command,
+        $.constructors_command,
+        ";",
+      ),
+
+    data_command: ($) =>
+      seq(choice("BYTE", "SHORT", "LONG", "QUAD", "SQUAD", "FILL"), "(", field("value", $.expression), ")"),
+
+    string_command: ($) => seq("ASCIZ", $._word),
+
+    constructors_command: (_) =>
+      choice(
+        "CONSTRUCTORS",
+        "CREATE_OBJECT_SYMBOLS",
+        "LINKER_VERSION",
+        seq(choice("SORT", "SORT_BY_NAME"), "(", "CONSTRUCTORS", ")"),
       ),
 
     _at: ($) => seq("AT", "(", field("address", $.expression), ")"),
 
-    region: ($) => seq(">", $.symbol),
+    region: ($) => seq(">", $._name),
 
-    lma_region: ($) => seq("AT", ">", $.symbol),
+    lma_region: ($) => seq("AT", ">", $._name),
 
-    phdr: ($) => seq(":", $.symbol),
+    phdr: ($) => seq(":", $._name),
 
     fillexp: ($) => seq("=", $.expression),
 
-    section_type: (_) => seq("(", choice("NOLOAD", "DSECT", "COPY", "INFO", "OVERLAY"), ")"),
+    section_type: ($) =>
+      seq(
+        "(",
+        choice(
+          "NOLOAD",
+          "DSECT",
+          "COPY",
+          "INFO",
+          "OVERLAY",
+          seq("TYPE", "=", $.expression),
+          seq("READONLY", optional(seq("(", "TYPE", "=", $.expression, ")"))),
+        ),
+        ")",
+      ),
 
     input_section: ($) =>
-      prec(
-        1,
+      prec.right(
         seq(
-          choice($.wildcard_pattern, $.filename, $.symbol),
-          optional(seq("(", repeat1(field("section", choice($.filename, $.expression, $.wildcard_pattern))), ")")),
+          optional($.section_flags),
+          optional($.exclude_file),
+          choice($.wildcard_pattern, $.filename, $.symbol, $.quoted_symbol, $.sort_pattern),
+          optional(seq("(", repeat1(seq($._section_pattern, optional(","))), ")")),
         ),
       ),
 
-    wildcard_pattern: ($) => seq(optional(seq("[", $.symbol, "]")), "*"),
+    _section_pattern: ($) =>
+      choice(
+        field("section", choice($.filename, $.symbol, $.quoted_symbol, $.wildcard_pattern)),
+        $.sort_pattern,
+        $.exclude_file,
+      ),
+
+    sort_pattern: ($) =>
+      seq(
+        field(
+          "function",
+          choice("SORT", "SORT_BY_NAME", "SORT_BY_ALIGNMENT", "SORT_BY_INIT_PRIORITY", "SORT_NONE", "REVERSE"),
+        ),
+        "(",
+        repeat1(seq($._section_pattern, optional(","))),
+        ")",
+      ),
+
+    exclude_file: ($) => seq("EXCLUDE_FILE", "(", repeat1(seq($._section_pattern, optional(","))), ")"),
+
+    section_flags: ($) =>
+      seq("INPUT_SECTION_FLAGS", "(", optional("!"), $.symbol, repeat(seq("&", optional("!"), $.symbol)), ")"),
+
+    wildcard_pattern: (_) => "*",
 
     overlay_command: ($) =>
       seq(
         "OVERLAY",
         optional(field("start", $.expression)),
         ":",
-        optional("NOCROSSREFS"),
-        optional($._at),
+        repeat(choice("NOCROSSREFS", alias($._at, $.load_memory_address), $.subalign)),
         "{",
-        repeat($._output_section_command),
+        repeat(choice(alias($._overlay_section, $.output_section), $.include_command)),
         "}",
         optional($.region),
-        optional($.phdr),
+        optional($.lma_region),
+        repeat($.phdr),
         optional($.fillexp),
+        optional(","),
       ),
 
+    _overlay_section: ($) =>
+      seq(field("name", $._name), $._output_section_body, repeat($.phdr), optional($.fillexp), optional(",")),
+
     assignment: ($) =>
-      seq(choice($.symbol, "."), choice("=", "+=", "-=", "*=", "/=", "<<=", ">>=", "&=", "|="), $.expression, ";"),
+      seq(
+        choice($._name, "."),
+        choice("=", "+=", "-=", "*=", "/=", "<<=", ">>=", "&=", "|=", "^="),
+        $.expression,
+        choice(";", ","),
+      ),
 
     assert_command: ($) => seq("ASSERT", "(", commaSep1($.expression), ")"),
 
     keep_command: ($) => seq("KEEP", "(", optional($.input_section), ")"),
 
-    provide_command: ($) => seq(choice("PROVIDE", "PROVIDE_HIDDEN"), "(", $.symbol, "=", $.expression, ")", ";"),
+    provide_command: ($) =>
+      seq(
+        choice("PROVIDE", "PROVIDE_HIDDEN", "HIDDEN"),
+        "(",
+        choice($.symbol, $.quoted_symbol),
+        "=",
+        $.expression,
+        ")",
+        choice(";", ","),
+      ),
 
-    memory_command: ($) => seq("MEMORY", "{", repeat($._memory), "}"),
+    memory_command: ($) => seq("MEMORY", "{", repeat(choice($._memory, $.include_command)), "}"),
 
     _memory: ($) =>
       seq(
-        field("name", $.symbol),
-        optional(choice(seq("(", $.attributes, ")"), $.attributes)),
+        field("name", $._name),
+        optional(choice(seq("(", optional($.attributes), ")"), $.attributes)),
         ":",
         choice("ORIGIN", "org", "o"),
         "=",
         field("origin", $.expression),
-        ",",
+        optional(","),
         choice("LENGTH", "len", "l"),
         "=",
         field("length", $.expression),
+        optional(","),
       ),
 
-    attributes: (_) => repeat1(/[rwxail!]/i),
+    attributes: (_) => /[rwxailRWXAIL!]+/,
 
-    phdrs_command: ($) => seq("PHDRS", "{", repeat($._phdr), "}"),
+    phdrs_command: ($) => seq("PHDRS", "{", repeat(choice($._phdr, $.include_command)), "}"),
 
     _phdr: ($) =>
       seq(
-        field("name", $.symbol),
-        field("type", $.symbol),
-        optional("FILEHDR"),
-        optional("PHDRS"),
-        optional($._at),
+        field("name", $._name),
+        field("type", choice($.symbol, $.number)),
+        repeat(choice("FILEHDR", "PHDRS", alias($._at, $.load_memory_address), $.phdr_flags)),
         ";",
       ),
+
+    phdr_flags: ($) => seq("FLAGS", "(", $.expression, ")"),
 
     expression: ($) =>
       choice(
@@ -174,7 +382,7 @@ module.exports = grammar({
       ),
 
     unary_expression: ($) =>
-      prec.left(PREC.UNARY, seq(field("operator", choice("!", "~", "-")), field("argument", $.expression))),
+      prec.left(PREC.UNARY, seq(field("operator", choice("!", "~", "-", "+")), field("argument", $.expression))),
 
     binary_expression: ($) => {
       const table = [
@@ -186,6 +394,7 @@ module.exports = grammar({
         ["||", PREC.LOGICAL_OR],
         ["&&", PREC.LOGICAL_AND],
         ["|", PREC.INCLUSIVE_OR],
+        ["^", PREC.EXCLUSIVE_OR],
         ["&", PREC.BITWISE_AND],
         ["==", PREC.EQUAL],
         ["!=", PREC.EQUAL],
@@ -214,17 +423,42 @@ module.exports = grammar({
 
     parenthesized_expression: ($) => seq("(", $.expression, ")"),
 
-    call_expression: ($) => prec(PREC.CALL, seq(field("function", $.expression), field("arguments", $.argument_list))),
+    // `ALIGN` is also an output section attribute and `ASSERT` a command, so both are named here. ~keep
+    call_expression: ($) =>
+      prec(
+        PREC.CALL,
+        seq(
+          field("function", choice($.symbol, alias(choice("ALIGN", "ASSERT"), $.symbol))),
+          field("arguments", $.argument_list),
+        ),
+      ),
 
-    argument_list: ($) => seq("(", commaSep(choice($.expression, $.input_section)), ")"),
+    argument_list: ($) => seq("(", commaSep($.expression), ")"),
 
-    number: (_) => token(choice(/0[xX][a-fA-F0-9]+/, /0[bB][01]+/, /0[0-7]+/, /0|[1-9][0-9]*(h|H|o|O|b|B|d|D|K|M)?/)),
+    number: (_) =>
+      token(choice(/0[xX][a-fA-F0-9]+[kKmM]?/, /\$[a-fA-F0-9]+/, /[0-9][a-fA-F0-9]*[hHxXoObBdD]/, /[0-9]+[kKmM]?/)),
 
-    symbol: (_) => /[a-zA-Z_.][a-zA-Z0-9_.-]*/,
+    symbol: (_) => /[a-zA-Z_.$][a-zA-Z0-9_.$]*/,
+
+    // A name may hold hyphens (`.note.gnu.build-id`); inside an expression `-` is subtraction. ~keep
+    _hyphenated_name: (_) => /[a-zA-Z_.$][a-zA-Z0-9_.$]*(-[a-zA-Z0-9_.$]+)+/,
+
+    _name: ($) => choice($.symbol, alias($._hyphenated_name, $.symbol), $.quoted_symbol),
+
+    _word: ($) => choice($.symbol, $.filename, $.quoted_symbol),
 
     quoted_symbol: (_) => seq('"', /[^"]*/, '"'),
 
-    filename: (_) => /[^(){};=,\s]+/,
+    filename: (_) => /[^(){};=,\s"/#][^(){};=,\s"]*|\/([^(){};=,\s"*][^(){};=,\s"]*)?/,
+
+    // Scripts that are run through the C preprocessor first (`*.ld.S`, `*.lds`). ~keep
+    preproc_directive: (_) =>
+      token(
+        seq(
+          /#[ \t]*(include|define|undef|if|ifdef|ifndef|else|elif|endif|error|warning|pragma)/,
+          /(\\(.|\r?\n)|\/[^*\\\n]|[^\\\n/])*/,
+        ),
+      ),
 
     comment: (_) =>
       token(

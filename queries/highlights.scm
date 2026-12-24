@@ -6,10 +6,52 @@
   "AT"
   "OVERLAY"
   "NOCROSSREFS"
+  "NOCROSSREFS_TO"
   "MEMORY"
   "PHDRS"
   "FILEHDR"
+  "FLAGS"
+  "OUTPUT_FORMAT"
+  "OUTPUT_ARCH"
+  "OUTPUT"
+  "INPUT"
+  "GROUP"
+  "AS_NEEDED"
+  "SEARCH_DIR"
+  "STARTUP"
+  "TARGET"
+  "MAP"
+  "EXTERN"
+  "REGION_ALIAS"
+  "INSERT"
+  "AFTER"
+  "BEFORE"
+  "LD_FEATURE"
+  "VERSION"
+  "ALIGN_WITH_INPUT"
+  "SUBALIGN"
+  "ONLY_IF_RO"
+  "ONLY_IF_RW"
+  "SPECIAL"
+  "ASCIZ"
+  "global"
+  "local"
+  "extern"
 ] @keyword
+
+(align "ALIGN" @keyword)
+
+(keyword_command) @keyword
+
+(constructors_command) @keyword
+
+"INCLUDE" @keyword.import
+
+(preproc_directive) @preproc
+
+(version_pattern) @string.special
+
+(version_node name: (symbol) @label)
 
 ; Conditionals
 
@@ -35,17 +77,24 @@
   (#any-of? @function.builtin
    "ABSOLUTE" "ALIAS" "ADDR" "ALIGN" "ALIGNOF" "BASE" "BLOCK" "CHIP" "DATA_SEGMENT_ALIGN"
    "DATA_SEGMENT_END" "DATA_SEGMENT_RELRO_END" "END" "LENGTH" "LOADADDR" "LOG2CEIL" "MAX" "MIN"
-   "NEXT" "ORIGIN" "SEGMENT_START" "SIZEOF" "BYTE" "FILL" "LONG" "SHORT" "QUAD" "SQUAD" "WORD"))
+   "NEXT" "ORIGIN" "SEGMENT_START" "SIZEOF" "ASSERT" "CONSTANT"))
 
 [
   "KEEP"
   "PROVIDE"
   "PROVIDE_HIDDEN"
+  "HIDDEN"
+  "EXCLUDE_FILE"
+  "INPUT_SECTION_FLAGS"
 ] @function.builtin
+
+(sort_pattern function: _ @function.builtin)
+
+(data_command ["BYTE" "SHORT" "LONG" "QUAD" "SQUAD" "FILL"] @function.builtin)
 
 ; Types
 
-(section_type "(" [ "NOLOAD" "DSECT" "COPY" "INFO" "OVERLAY" ] @type.builtin ")")
+(section_type [ "NOLOAD" "DSECT" "COPY" "INFO" "OVERLAY" "READONLY" "TYPE" ] @type.builtin)
 
 ; Fields
 
@@ -99,6 +148,7 @@
   "&&"
   "|"
   "&"
+  "^"
   "=="
   "!="
   ">"
@@ -118,6 +168,7 @@
   ">>="
   "&="
   "|="
+  "^="
 ] @operator
 
 ; Literals
@@ -126,7 +177,7 @@
 
 (quoted_symbol) @string
 
-(wildcard_pattern [ "*" "[" "]" ] @character.special)
+(wildcard_pattern "*" @character.special)
 
 (attributes) @character.special
 

@@ -20,3 +20,9 @@ SECTIONS
 }
 
 ENTRY(reset_handler)
+
+.ramfunc : { *(.ramfunc*) } > FLASH
+/* <- definition.section */
+
+HIDDEN(stack_top = 0x20000);
+/*     ^ definition.variable */

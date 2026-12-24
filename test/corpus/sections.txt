@@ -1,0 +1,258 @@
+===
+PROVIDE outside an output section
+===
+
+SECTIONS
+{
+  PROVIDE(__start = .);
+  PROVIDE_HIDDEN(__stop = .);
+}
+PROVIDE(stack = ORIGIN(ram) + LENGTH(ram));
+
+---
+
+(linkerscript
+  (sections_command
+    (provide_command
+      (symbol))
+    (provide_command
+      (symbol)))
+  (provide_command
+    (symbol)
+    (binary_expression
+      (call_expression
+        (symbol)
+        (argument_list
+          (symbol)))
+      (call_expression
+        (symbol)
+        (argument_list
+          (symbol))))))
+
+===
+Output section attributes and sorted input sections
+===
+
+SECTIONS
+{
+  .text : ALIGN(4) SUBALIGN(8) ONLY_IF_RO
+  {
+    *(SORT(.text.*) .rodata*)
+    KEEP(*(SORT_BY_NAME(SORT_BY_ALIGNMENT(.init.*))))
+  } > ROM
+}
+
+---
+
+(linkerscript
+  (sections_command
+    (output_section
+      (symbol)
+      (align
+        (number))
+      (subalign
+        (number))
+      (input_section
+        (wildcard_pattern)
+        (sort_pattern
+          (filename))
+        (filename))
+      (keep_command
+        (input_section
+          (wildcard_pattern)
+          (sort_pattern
+            (sort_pattern
+              (filename)))))
+      (region
+        (symbol)))))
+
+===
+Excluded files, section flags and archive members
+===
+
+SECTIONS
+{
+  .ctors :
+  {
+    KEEP(*(EXCLUDE_FILE(*last.o *end.o) .ctors))
+    EXCLUDE_FILE(boot.o) *(.data)
+    INPUT_SECTION_FLAGS(!SHF_WRITE & SHF_ALLOC) *(.cold)
+    libboard.a:irq.o(.text .text.*)
+  }
+}
+
+---
+
+(linkerscript
+  (sections_command
+    (output_section
+      (symbol)
+      (keep_command
+        (input_section
+          (wildcard_pattern)
+          (exclude_file
+            (filename)
+            (filename))
+          (symbol)))
+      (input_section
+        (exclude_file
+          (symbol))
+        (wildcard_pattern)
+        (symbol))
+      (input_section
+        (section_flags
+          (symbol)
+          (symbol))
+        (wildcard_pattern)
+        (symbol))
+      (input_section
+        (filename)
+        (symbol)
+        (filename)))))
+
+===
+Section types, hyphenated names, fill and program headers
+===
+
+SECTIONS
+{
+  .note.gnu.build-id (READONLY) : { *(.note.gnu.build-id) } :text :note =0x90
+  .heap ORIGIN(ram) (NOLOAD) : { . = . + _end-_start; }
+  .info 0 (TYPE = 1) : { LONG(0xdeadbeef) ASCIZ "id" CONSTRUCTORS },
+}
+
+---
+
+(linkerscript
+  (sections_command
+    (output_section
+      (symbol)
+      (section_type)
+      (input_section
+        (wildcard_pattern)
+        (filename))
+      (phdr
+        (symbol))
+      (phdr
+        (symbol))
+      (fillexp
+        (number)))
+    (output_section
+      (symbol)
+      (call_expression
+        (symbol)
+        (argument_list
+          (symbol)))
+      (section_type)
+      (assignment
+        (binary_expression
+          (binary_expression
+            (symbol))
+          (symbol))))
+    (output_section
+      (symbol)
+      (number)
+      (section_type
+        (number))
+      (data_command
+        (number))
+      (string_command
+        (quoted_symbol))
+      (constructors_command))))
+
+===
+Overlay
+===
+
+SECTIONS
+{
+  OVERLAY 0x1000 : NOCROSSREFS AT(0x4000)
+  {
+    .one { one.o(.text) }
+    .two { two.o(.text) } :ovl
+  } > RAM
+}
+
+---
+
+(linkerscript
+  (sections_command
+    (overlay_command
+      (number)
+      (load_memory_address
+        (number))
+      (output_section
+        (symbol)
+        (input_section
+          (symbol)
+          (symbol)))
+      (output_section
+        (symbol)
+        (input_section
+          (symbol)
+          (symbol))
+        (phdr
+          (symbol)))
+      (region
+        (symbol)))))
+
+===
+Included fragment of SECTIONS or of an output section
+===
+
+*(.ramfunc .ramfunc.*)
+KEEP(*(.vectors))
+.noinit (NOLOAD) : { *(.noinit) } > RAM
+
+---
+
+(linkerscript
+  (input_section
+    (wildcard_pattern)
+    (symbol)
+    (filename))
+  (keep_command
+    (input_section
+      (wildcard_pattern)
+      (symbol)))
+  (output_section
+    (symbol)
+    (section_type)
+    (input_section
+      (wildcard_pattern)
+      (symbol))
+    (region
+      (symbol))))
+
+===
+Memory regions and program headers
+===
+
+MEMORY
+{
+  FLASH (rx!w) : ORIGIN = 0x0, LENGTH = 1M
+  INCLUDE extra.ld
+  RAM : org = $2000, len = 64K
+}
+PHDRS { text PT_LOAD FILEHDR PHDRS FLAGS(5); note 4 ; }
+
+---
+
+(linkerscript
+  (memory_command
+    (symbol)
+    (attributes)
+    (number)
+    (number)
+    (include_command
+      (filename))
+    (symbol)
+    (number)
+    (number))
+  (phdrs_command
+    (symbol)
+    (symbol)
+    (phdr_flags
+      (number))
+    (symbol)
+    (number)))

@@ -1,0 +1,139 @@
+===
+Output format and architecture
+===
+
+OUTPUT_FORMAT("elf32-le", "elf32-be", "elf32-le")
+OUTPUT_ARCH(riscv:rv32)
+OUTPUT(image.elf);
+SEARCH_DIR("lib")
+STARTUP(crt0.o)
+TARGET(binary)
+MAP(image.map)
+
+---
+
+(linkerscript
+  (output_format_command
+    (quoted_symbol)
+    (quoted_symbol)
+    (quoted_symbol))
+  (output_arch_command
+    (filename))
+  (output_command
+    (symbol))
+  (search_dir_command
+    (quoted_symbol))
+  (startup_command
+    (symbol))
+  (target_command
+    (symbol))
+  (map_command
+    (symbol)))
+
+===
+Input files
+===
+
+INPUT(start.o, -lboard)
+GROUP ( -lc AS_NEEDED ( -lm ) )
+EXTERN(isr_table reset)
+INCLUDE common/regions.ld
+INCLUDE "board.ld"
+
+---
+
+(linkerscript
+  (input_command
+    (file_list
+      (symbol)
+      (filename)))
+  (input_command
+    (file_list
+      (filename)
+      (as_needed
+        (file_list
+          (filename)))))
+  (extern_command
+    (symbol)
+    (symbol))
+  (include_command
+    (filename))
+  (include_command
+    (quoted_symbol)))
+
+===
+Region aliases, insertion and cross references
+===
+
+REGION_ALIAS("CODE", FLASH);
+INSERT AFTER .text;
+NOCROSSREFS(.text .data)
+LD_FEATURE("SANE_EXPR")
+FORCE_COMMON_ALLOCATION
+
+---
+
+(linkerscript
+  (region_alias_command
+    (quoted_symbol)
+    (symbol))
+  (insert_command
+    (symbol))
+  (nocrossrefs_command
+    (symbol)
+    (symbol))
+  (feature_command
+    (quoted_symbol))
+  (keyword_command))
+
+===
+Version script
+===
+
+VERSION {
+  LIB_2 {
+    global:
+      open_*;
+      extern "C++" {
+        ns::*;
+      };
+    local: *;
+  } LIB_1;
+}
+
+---
+
+(linkerscript
+  (version_command
+    (version_node
+      (symbol)
+      (version_pattern)
+      (version_extern
+        (quoted_symbol)
+        (version_pattern))
+      (version_pattern)
+      (symbol))))
+
+===
+C preprocessor directives
+===
+
+#include <board.h>
+#define RAM_SIZE \
+  (64 * 1024) /* bytes */
+#ifdef BOOT
+x = RAM_SIZE; /* a */
+#endif
+
+---
+
+(linkerscript
+  (preproc_directive)
+  (preproc_directive)
+  (comment)
+  (preproc_directive)
+  (assignment
+    (symbol)
+    (symbol))
+  (comment)
+  (preproc_directive))
