@@ -221,6 +221,10 @@ static bool ends_macro(TSLexer *lexer, bool has_arguments, bool new_line, bool s
     if (has_arguments && !new_line && c == ':') {
         return after_colon(lexer) == AFTER_COLON_PHDR;
     }
+    // A program header may sit on its own line, behind an `#ifdef`. ~keep
+    if (has_arguments && new_line && c == ':') {
+        return after_colon(lexer) == AFTER_COLON_PHDR;
+    }
     if (!new_line || c == '(' || c == ':' || c == '=' || c == '?') {
         return false;
     }
@@ -273,8 +277,17 @@ static void read_directive(TSLexer *lexer, char *word) {
     read_name(lexer, word);
 }
 
-// `#else` or `#elif` of a conditional whose other branch opens or closes a brace: reading that branch as well
-// would unbalance the script, so it is one token up to its `#endif`. ~keep
+// Whether the next code after the directive line just read opens a brace. ~keep
+static bool brace_follows(TSLexer *lexer) {
+    bool new_line = false;
+    bool slash = false;
+    skip_trivia(lexer, &new_line, &slash);
+    return !slash && lexer->lookahead == '{';
+}
+
+// `#else` or `#elif` of a conditional whose other branch opens or closes a brace, or repeats a section header
+// before the one brace that follows `#endif`: reading that branch as well would break the script, so it is one token
+// up to its `#endif`. ~keep
 static bool scan_alternative(TSLexer *lexer) {
     char word[NAME_CAPACITY];
     read_directive(lexer, word);
@@ -288,6 +301,8 @@ static bool scan_alternative(TSLexer *lexer) {
     int balance = 0;
     bool unbalanced = false;
     bool line_start = false;
+    // Whether the branch holds the ':' of a section header. ~keep
+    bool header = false;
     for (unsigned read = 0; !lexer->eof(lexer) && read < CONDITIONAL_LIMIT; read++) {
         int32_t c = lexer->lookahead;
         if (c == '\n') {
@@ -306,7 +321,7 @@ static bool scan_alternative(TSLexer *lexer) {
             } else if (strcmp(word, "endif") == 0) {
                 if (depth == 0) {
                     lexer->mark_end(lexer);
-                    return unbalanced || balance != 0;
+                    return unbalanced || balance != 0 || (header && brace_follows(lexer));
                 }
                 if (ignored == depth) {
                     ignored = 0;
@@ -346,6 +361,8 @@ static bool scan_alternative(TSLexer *lexer) {
             if (lexer->lookahead == '"') {
                 advance(lexer);
             }
+        } else if (c == ':') {
+            header = true;
         } else if (ignored == 0 && c == '{') {
             balance++;
         } else if (ignored == 0 && c == '}') {
@@ -370,14 +387,21 @@ bool tree_sitter_linkerscript_external_scanner_scan(void *payload, TSLexer *lexe
         return found(lexer, MACRO_TERMINATOR);
     }
 
-    bool new_line = lexer->get_column(lexer) == 0;
+    bool new_line = false;
+    uint32_t skipped = 0;
     while (is_space(lexer->lookahead)) {
         new_line = new_line || lexer->lookahead == '\n';
+        skipped++;
         lexer->advance(lexer, true);
     }
     // A '#' later in a line starts a comment, not a directive. ~keep
     if (lexer->lookahead == '#') {
-        return new_line && valid_symbols[PREPROC_ALTERNATIVE] && scan_alternative(lexer) &&
+        if (!valid_symbols[PREPROC_ALTERNATIVE]) {
+            return false;
+        }
+        // Asked for only here: a column costs a rescan of its line, which is quadratic on a long line. ~keep
+        new_line = new_line || lexer->get_column(lexer) == skipped;
+        return new_line && scan_alternative(lexer) &&
                found(lexer, PREPROC_ALTERNATIVE);
     }
     if (!is_name_start(lexer->lookahead)) {

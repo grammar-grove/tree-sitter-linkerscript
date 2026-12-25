@@ -292,3 +292,62 @@ VERSION {
     (version_pattern)
     (version_pattern)
     (version_pattern)))
+
+================================================================================
+A section header repeated in both branches of a conditional
+================================================================================
+
+SECTIONS
+{
+#ifdef A
+  .text : AT(1)
+#else
+  .text :
+#endif
+  {
+    *(.text)
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(linkerscript
+  (sections_command
+    (preproc_directive)
+    (output_section
+      (symbol)
+      (load_memory_address
+        (number))
+      (preproc_alternative)
+      (input_section
+        (wildcard_pattern)
+        (symbol)))))
+
+================================================================================
+A program header behind a conditional after a macro
+================================================================================
+
+SECTIONS
+{
+  INIT_TEXT_SECTION(PAGE_SIZE)
+#ifdef B
+  :init
+#endif
+  . = 1;
+}
+
+--------------------------------------------------------------------------------
+
+(linkerscript
+  (sections_command
+    (output_section
+      (macro_call
+        (symbol)
+        (macro_arguments
+          (symbol)))
+      (preproc_directive)
+      (phdr
+        (symbol)))
+    (preproc_directive)
+    (assignment
+      (number))))

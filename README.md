@@ -21,8 +21,8 @@ pins it by commit. Versions are GitHub tags and releases; it is not published to
 Many scripts (`*.lds.S`, Zephyr `*.ld`) are preprocessed before `ld` reads them:
 
 - Directive lines are kept as `preproc_directive`.
-- An `#else` or `#elif` branch that opens or closes a brace of its own is one `preproc_alternative` node up to its
-  `#endif`; only the first branch is parsed, so that the braces stay balanced.
+- An `#else` or `#elif` branch that opens or closes a brace of its own, or that repeats a section header whose `{`
+  follows `#endif`, is one `preproc_alternative` node up to its `#endif`; only the first branch is parsed.
 - An all-capitals macro that stands alone on a line, heads an output section, names its region, stands for a section
   attribute or program header flags, or supplies the `;` of an assignment is a `macro_call` or a `symbol`.
 - `BEGIN_x(...)` and `END_x` around statements are a `macro_section`.
@@ -31,13 +31,13 @@ Many scripts (`*.lds.S`, Zephyr `*.ld`) are preprocessed before `ld` reads them:
 
 The grammar does not run the preprocessor, so these can give errors or an approximate tree:
 
-- A conditional whose branches repeat a section header but open no brace (the `{` follows `#endif`).
 - A macro that opens a brace and is not named `BEGIN_x` with a matching `END_x`, and lower-case or mixed-case macros
-  in the places above.
+  in the places above: nothing but the preprocessor tells them from a section or symbol name.
 - A `>region` or `:phdr` that starts a line inside `SECTIONS` is read as the end of a section that an included file
-  opened (`section_tail`), because `ld` only sees it after preprocessing.
+  opened (`section_tail`): what it belongs to is only known after preprocessing.
 - As in `ld`, spaces separate names from operators. `x+=1` is read as an assignment, although `ld` takes it for a file
   name inside an output section.
+- Templates that a build system fills in, such as `${FLASH_SIZE}` in the Pico SDK, are not linker scripts.
 - MRI-compatible scripts (`ld -c`) are a different language.
 
 ## Develop
