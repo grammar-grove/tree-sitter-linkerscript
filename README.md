@@ -33,8 +33,8 @@ The grammar does not run the preprocessor, so these can give errors or an approx
 
 - A macro that opens a brace and is not named `BEGIN_x` with a matching `END_x`, and lower-case or mixed-case macros
   in the places above: nothing but the preprocessor tells them from a section or symbol name.
-- A `>region` or `:phdr` that starts a line inside `SECTIONS` is read as the end of a section that an included file
-  opened (`section_tail`): what it belongs to is only known after preprocessing.
+- A `>region` or `:phdr` that starts a line inside `SECTIONS` and does not follow an output section is read as the end
+  of a section that an included file opened (`section_tail`): what it belongs to is only known after preprocessing.
 - As in `ld`, spaces separate names from operators. `x+=1` is read as an assignment, although `ld` takes it for a file
   name inside an output section.
 - Templates that a build system fills in, such as `${FLASH_SIZE}` in the Pico SDK, are not linker scripts.
